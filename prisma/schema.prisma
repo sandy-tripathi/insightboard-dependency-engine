@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("POSTGRES_URL")
+  directUrl = env("POSTGRES_URL")
+}
+
+model Transcript {
+  id          String   @id @default(cuid())
+  content     String   @db.Text
+  contentHash String   @unique @map("content_hash")
+  createdAt   DateTime @default(now()) @map("created_at")
+  jobs        Job[]
+  @@map("transcripts")
+}
+
+model Job {
+  id           String    @id @default(cuid())
+  transcriptId String    @map("transcript_id")
+  status       JobStatus @default(PENDING)
+  result       Json?
+  error        String?   @db.Text
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  transcript   Transcript @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+  tasks        Task[]
+  @@index([transcriptId])
+  @@index([status])
+  @@map("jobs")
+}
+
+model Task {
+  id            String     @id @default(cuid())
+  jobId         String     @map("job_id")
+  description   String     @db.Text
+  priority      Priority   @default(MEDIUM)
+  dependencies  String[]
+  status        TaskStatus @default(READY)
+  cycleDetected Boolean    @default(false) @map("cycle_detected")
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+  job           Job        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  @@index([jobId])
+  @@index([status])
+  @@map("tasks")
+}
+
+enum JobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum TaskStatus {
+  READY
+  BLOCKED
+  COMPLETED
+  ERROR
+}
